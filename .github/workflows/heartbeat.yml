@@ -1,0 +1,24 @@
+name: RR status heartbeat
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Poll /api/health and report the result to /api/status/webhook
+        env:
+          STATUS_WEBHOOK_SECRET: ${{ secrets.STATUS_WEBHOOK_SECRET }}
+        run: |
+          if curl -fsS --max-time 10 https://rugroutes.com/api/health > /dev/null; then
+            UP=true
+          else
+            UP=false
+          fi
+          curl -fsS -X POST https://rugroutes.com/api/status/webhook \
+            -H "content-type: application/json" \
+            -H "x-status-webhook-secret: $STATUS_WEBHOOK_SECRET" \
+            -d "{\"up\": $UP}"
