@@ -5,10 +5,24 @@ on:
     - cron: "*/5 * * * *"
   workflow_dispatch: {}
 
+# Needed only by the keep-alive step below.
+permissions:
+  actions: write
+
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      # GitHub switches a scheduled workflow off after 60 days without a commit
+      # to its repo, and this one never gets commits. Re-enabling it through the
+      # API restarts that clock. First, and allowed to fail, so neither this
+      # step nor the check below can stop the other.
+      - name: Keep this schedule from being switched off
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/heartbeat.yml/enable"
+
       - name: Poll /api/health and report the result to /api/status/webhook
         env:
           STATUS_WEBHOOK_SECRET: ${{ secrets.STATUS_WEBHOOK_SECRET }}
